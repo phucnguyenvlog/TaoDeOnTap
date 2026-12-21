@@ -11,7 +11,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 import edge_tts
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_PUBLIC_ORIGIN = "https://tao-de-on-tap.vercel.app/"
+DEFAULT_PUBLIC_ORIGIN = "https://bocongcugiaoduc.vercel.app/"
 TMP_CACHE_FILE = "/tmp/pn_shortlinks_cache.json"
 
 SHORT_CODE_MEM_CACHE = {}
