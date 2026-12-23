@@ -1788,26 +1788,48 @@
                 <button type="button" onclick="closeShareLinkModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold shrink-0">Đóng</button>
             </div>
 
-            <!-- Chuyển 2 chế độ chia sẻ: Link trực tiếp gọn / Link Google Drive siêu ngắn -->
-            <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl border border-slate-200/80">
-                <button type="button" id="tabShareDirect" onclick="switchShareModalTab('direct')" class="py-2 px-2.5 rounded-xl text-xs font-extrabold bg-purple-600 text-white shadow-2xs transition flex items-center justify-center gap-1.5">
+            <!-- Chuyển 3 chế độ chia sẻ: Link Live (tự đồng bộ, không cần Drive) / Link trực tiếp / Google Drive -->
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/80">
+                <button type="button" id="tabShareLive" onclick="switchShareModalTab('live')" class="py-2 px-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-indigo-600 text-white shadow-2xs transition flex items-center justify-center gap-1">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>Link Live (Tự đồng bộ)</span>
+                </button>
+                <button type="button" id="tabShareDirect" onclick="switchShareModalTab('direct')" class="py-2 px-2 rounded-xl text-[11px] sm:text-xs font-extrabold text-slate-600 hover:bg-white transition flex items-center justify-center gap-1">
                     <i class="fa-solid fa-bolt"></i>
                     <span>Link Trực Tiếp</span>
                 </button>
-                <button type="button" id="tabShareDrive" onclick="switchShareModalTab('drive')" class="py-2 px-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-white transition flex items-center justify-center gap-1.5">
+                <button type="button" id="tabShareDrive" onclick="switchShareModalTab('drive')" class="py-2 px-2 rounded-xl text-[11px] sm:text-xs font-extrabold text-slate-600 hover:bg-white transition flex items-center justify-center gap-1">
                     <i class="fa-brands fa-google-drive text-emerald-600"></i>
-                    <span>Đồng Bộ Link Cũ (Drive / Live)</span>
+                    <span>Google Drive</span>
                 </button>
             </div>
 
-            <!-- Khu vực Google Drive (tạo link ~60 ký tự + ĐỒNG BỘ LINK CŨ KHI SỬA ĐỀ) -->
+            <!-- Khu vực Link Live (Đồng bộ trực tiếp KHÔNG CẦN Google Drive) -->
+            <div id="shareLiveHelperBox" class="p-3.5 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-2.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="font-extrabold text-indigo-950 flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrows-rotate text-indigo-600"></i>
+                        <span>Link Live Đồng Bộ Trực Tiếp (Không cần Google Drive)</span>
+                    </div>
+                </div>
+                <p class="text-[11px] text-indigo-900 leading-relaxed">
+                    Tạo 1 đường link ngắn cố định (<code>?live=EX...</code>) lưu trực tiếp trên máy chủ Vercel. Khi phát hiện đề sai, bạn chỉ cần sửa lại đề rồi bấm nút bên dưới — <strong>link Zalo cũ &amp; Mã QR cũ tự cập nhật ngay lập tức!</strong>
+                </p>
+                <button type="button" id="btnSyncLiveExamLink" onclick="publishOrUpdateLiveExamLink()" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-xs transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span id="btnSyncLiveExamLinkLabel">Tạo / Cập nhật Link Live Ngay</span>
+                </button>
+                <div id="liveSyncStatusBox" class="hidden p-2.5 rounded-xl bg-white border border-indigo-200 text-[11px] text-indigo-950 leading-relaxed"></div>
+            </div>
+
+            <!-- Khu vực Google Drive (tuỳ chọn dự phòng) -->
             <div id="shareDriveHelperBox" class="hidden p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200 space-y-2.5 text-xs">
                 <div class="font-extrabold text-emerald-950 flex items-center gap-1.5">
-                    <i class="fa-solid fa-arrows-rotate text-emerald-600"></i>
-                    <span>Đồng Bộ Link Cũ Khi Sửa Đề (Không Cần Gửi Link Mới Lên Zalo):</span>
+                    <i class="fa-brands fa-google-drive text-emerald-600"></i>
+                    <span>Tuỳ chọn dự phòng: Đồng bộ qua Google Drive</span>
                 </div>
                 <p class="text-[11px] text-emerald-900 leading-relaxed">
-                    <strong>Cách hoạt động:</strong> Lần đầu tải file <code>.json</code> lên Google Drive (bật <em>"Bất kỳ ai có đường liên kết"</em>) và dán link vào ô dưới để gửi lên Zalo. Sau này khi sửa đề, bạn chỉ cần tải lại file <code>.json</code> mới → chuột phải vào đúng file cũ trên Google Drive → chọn <strong>Quản lý phiên bản → Tải phiên bản mới lên</strong>. <strong>Link Zalo cũ &amp; Mã QR cũ sẽ tự cập nhật đề mới 100%!</strong>
+                    Lần đầu tải file <code>.json</code> lên Google Drive (bật <em>"Bất kỳ ai có đường liên kết"</em>) và dán link vào ô dưới. Khi sửa đề, tải lại file mới rồi chọn <strong>Quản lý phiên bản → Tải phiên bản mới lên</strong> trên đúng file cũ.
                 </p>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" onclick="downloadExamJsonForDrive()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-extrabold transition flex items-center gap-1.5">
@@ -1825,16 +1847,6 @@
                         <input type="text" id="gdriveLinkInput" oninput="buildGoogleDriveShareLink(this.value, false)" placeholder="https://drive.google.com/file/d/.../view?usp=sharing" class="flex-1 px-3 py-2 rounded-xl bg-white border border-emerald-300 text-xs text-slate-800 outline-none focus:border-emerald-600">
                         <button type="button" onclick="buildGoogleDriveShareLink(document.getElementById('gdriveLinkInput').value, true)" class="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold shrink-0">Tạo QR</button>
                     </div>
-                </div>
-                <div class="pt-2 border-t border-emerald-200/80 space-y-2">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-[11px] text-emerald-950 font-extrabold">Đồng bộ trực tiếp 1 chạm (Upstash Redis trên Vercel):</span>
-                        <button type="button" id="btnSyncLiveExamLink" onclick="publishOrUpdateLiveExamLink()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-cloud-arrow-up"></i>
-                            <span id="btnSyncLiveExamLinkLabel">Tạo / Cập nhật Link Live</span>
-                        </button>
-                    </div>
-                    <div id="liveSyncStatusBox" class="hidden p-2.5 rounded-xl bg-white border border-indigo-200 text-[11px] text-indigo-950 leading-relaxed"></div>
                 </div>
             </div>
 
@@ -4508,18 +4520,32 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
         }
 
         function switchShareModalTab(tab) {
+            const isLive = tab === 'live';
             const isDrive = tab === 'drive';
+            const isDirect = !isLive && !isDrive;
+            const tLive = document.getElementById('tabShareLive');
             const tDirect = document.getElementById('tabShareDirect');
             const tDrive = document.getElementById('tabShareDrive');
+            const liveBox = document.getElementById('shareLiveHelperBox');
             const driveBox = document.getElementById('shareDriveHelperBox');
 
-            const onCls = 'py-2 px-2.5 rounded-xl text-xs font-extrabold bg-purple-600 text-white shadow-2xs transition flex items-center justify-center gap-1.5';
-            const offCls = 'py-2 px-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-white transition flex items-center justify-center gap-1.5';
-            if (tDirect) tDirect.className = !isDrive ? onCls : offCls;
+            const onLiveCls = 'py-2 px-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-indigo-600 text-white shadow-2xs transition flex items-center justify-center gap-1';
+            const onCls = 'py-2 px-2 rounded-xl text-[11px] sm:text-xs font-extrabold bg-purple-600 text-white shadow-2xs transition flex items-center justify-center gap-1';
+            const offCls = 'py-2 px-2 rounded-xl text-[11px] sm:text-xs font-extrabold text-slate-600 hover:bg-white transition flex items-center justify-center gap-1';
+            if (tLive) tLive.className = isLive ? onLiveCls : offCls;
+            if (tDirect) tDirect.className = isDirect ? onCls : offCls;
             if (tDrive) tDrive.className = isDrive ? onCls : offCls;
+            if (liveBox) liveBox.classList.toggle('hidden', !isLive);
             if (driveBox) driveBox.classList.toggle('hidden', !isDrive);
 
-            if (!isDrive && latestSelfContainedShareLink) {
+            if (isLive) {
+                const curLive = typeof getCurrentExamLiveMeta === 'function' ? getCurrentExamLiveMeta() : null;
+                if (typeof updateLiveSyncStatusBannerUI === 'function') updateLiveSyncStatusBannerUI(curLive, false);
+                if (curLive && curLive.liveUrl) {
+                    updateShareLinksInputsUI(curLive.liveUrl, curLive.liveUrl, false);
+                    renderShareQrCodeForUrl(curLive.liveUrl);
+                }
+            } else if (isDirect && latestSelfContainedShareLink) {
                 updateShareLinksInputsUI(latestSelfContainedShareLink, latestShortShareLink, false);
                 if (latestShortShareLink) {
                     renderShareQrCodeForUrl(latestShortShareLink);
@@ -4652,7 +4678,7 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
 
             const existingLive = typeof getCurrentExamLiveMeta === 'function' ? getCurrentExamLiveMeta() : null;
             if (existingLive && existingLive.liveUrl) {
-                switchShareModalTab('drive');
+                switchShareModalTab('live');
                 updateLiveSyncStatusBannerUI(existingLive, false);
                 latestSelfContainedShareLink = existingLive.liveUrl;
                 latestShortShareLink = existingLive.liveUrl;
@@ -4661,7 +4687,7 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                 return;
             }
 
-            switchShareModalTab('direct');
+            switchShareModalTab('live');
             if (typeof updateLiveSyncStatusBannerUI === 'function') updateLiveSyncStatusBannerUI(null, false);
 
             // Nếu đã có sẵn trong bộ nhớ đệm thì hiện tức thì cả 2 link + Mã QR rút gọn; nếu chưa có thì tự động rút gọn ngay!
