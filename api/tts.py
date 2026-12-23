@@ -508,6 +508,7 @@ class handler(BaseHTTPRequestHandler):
     def _send_html(self, status_code: int, html_bytes: bytes):
         self.send_response(status_code)
         self._cors_headers()
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(html_bytes)))
         self.end_headers()
@@ -528,6 +529,14 @@ class handler(BaseHTTPRequestHandler):
             d_code = path.split("/d/", 1)[1].split("/", 1)[0].strip()
 
         # 1. Giải mã mã rút gọn nội bộ sang đường link đề gốc (JSON cho frontend gọi ngầm)
+        if action == "live_page" or path.startswith("/l/"):
+            live_id = qs.get("id", [""])[0].strip()
+            if not live_id and path.startswith("/l/"):
+                live_id = path.split("/l/", 1)[1].split("/", 1)[0].strip()
+            html_bytes = build_live_exam_html_with_og(live_id)
+            self._send_html(200, html_bytes)
+            return
+
         if action == "get_live" or path.endswith("/get_live"):
             live_id = qs.get("id", [""])[0].strip()
             res_code, res_body = handle_get_live_exam(live_id)
@@ -750,8 +759,66 @@ def handle_save_live_exam(data: dict):
         "updated": was_existing,
         "id": live_id,
         "edit_token": edit_token,
-        "live_url": f"{base_origin}?live={live_id}",
+        "live_url": f"{base_origin}l/{live_id}",
     }
+
+
+def build_live_exam_html_with_og(live_id: str) -> bytes:
+    raw_bytes = load_index_html()
+    if raw_bytes is None:
+        return b"<!DOCTYPE html><html><body>Khong tim thay index.html</body></html>"
+    html_text = raw_bytes.decode("utf-8", errors="ignore")
+    clean_id = re.sub(r"[^A-Za-z0-9_-]", "", str(live_id or "").strip())
+
+    exam_title = "Đề Ôn Tập Trực Tuyến"
+    og_desc = "Bấm vào để làm bài ôn tập trực tuyến miễn phí!"
+    if clean_id:
+        code, res = handle_get_live_exam(clean_id)
+        if code == 200 and isinstance(res.get("exam"), dict):
+            ex = res["exam"]
+            t = str(ex.get("title") or "").strip()
+            if t:
+                exam_title = t
+            cnt_a = len(ex.get("partA") or [])
+            cnt_b = len(ex.get("partB") or [])
+            cnt_c = len(ex.get("partC") or [])
+            parts = []
+            if cnt_a:
+                parts.append(f"{cnt_a} câu Trắc nghiệm")
+            if cnt_b:
+                parts.append(f"{cnt_b} câu Đúng/Sai")
+            if cnt_c:
+                parts.append(f"{cnt_c} câu Tự luận")
+            if parts:
+                og_desc = f"Đề ôn tập gồm {' • '.join(parts)}. Bấm vào để làm bài ngay!"
+
+    full_title = f"{exam_title} — Đề Ôn Tập Trực Tuyến"
+    safe_title = html_lib.escape(full_title, quote=True)
+    safe_desc = html_lib.escape(og_desc, quote=True)
+
+    html_text = re.sub(r"<title>[\s\S]*?</title>", f"<title>{safe_title}</title>", html_text, count=1)
+    html_text = re.sub(
+        r'<meta\s+property="og:title"\s+content="[^"]*"\s*/?>',
+        f'<meta property="og:title" content="{safe_title}">',
+        html_text,
+        count=1,
+    )
+    html_text = re.sub(
+        r'<meta\s+property="og:description"\s+content="[^"]*"\s*/?>',
+        f'<meta property="og:description" content="{safe_desc}">',
+        html_text,
+        count=1,
+    )
+    html_text = re.sub(
+        r'<meta\s+name="description"\s+content="[^"]*"\s*/?>',
+        f'<meta name="description" content="{safe_desc}">',
+        html_text,
+        count=1,
+    )
+    if clean_id:
+        inject = f"<script>window.__INITIAL_LIVE_ID = {json.dumps(clean_id)};</script>\n</head>"
+        html_text = html_text.replace("</head>", inject, 1)
+    return html_text.encode("utf-8")
 
 
 def handle_get_live_exam(live_id: str):

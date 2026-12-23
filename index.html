@@ -4279,12 +4279,16 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                     }
                 }
 
-                // 0b. Nạp đề Live đồng bộ (?live=EX...)
-                const liveMatch = combinedLoc.match(/(?:^|[#&?])live=([a-zA-Z0-9_-]{4,32})/);
-                if (liveMatch) {
-                    window.__lastOpenedLiveId = liveMatch[1];
+                // 0b. Nạp đề Live đồng bộ (/l/EX... hoặc ?live=EX...)
+                const pathLiveMatch = pathname.match(/\/l\/([a-zA-Z0-9_-]{4,32})/);
+                const queryLiveMatch = combinedLoc.match(/(?:^|[#&?])live=([a-zA-Z0-9_-]{4,32})/);
+                const initialLiveId = (typeof window.__INITIAL_LIVE_ID === 'string' && window.__INITIAL_LIVE_ID.trim())
+                    ? window.__INITIAL_LIVE_ID.trim()
+                    : (pathLiveMatch ? pathLiveMatch[1] : (queryLiveMatch ? queryLiveMatch[1] : ''));
+                if (initialLiveId) {
+                    window.__lastOpenedLiveId = initialLiveId;
                     showToast('Đang tải đề ôn tập mới nhất...');
-                    const loadedLive = await loadExamFromLiveId(liveMatch[1]);
+                    const loadedLive = await loadExamFromLiveId(initialLiveId);
                     if (loadedLive) {
                         EXAM_DATA = loadedLive;
                         IS_STANDALONE_STUDENT_APP = true;
@@ -8727,8 +8731,8 @@ Chỉ trả về duy nhất văn bản lời lồng tiếng hoàn chỉnh.`;
             IS_STANDALONE_STUDENT_APP = false;
             activeLiveExamMeta = null;
             EXAM_DATA = normalizeExamData(found.data);
-            if (found.shareLink && /[?&]live=([A-Za-z0-9_-]+)/.test(found.shareLink)) {
-                const m = found.shareLink.match(/[?&]live=([A-Za-z0-9_-]+)/);
+            if (found.shareLink && /(?:[?&]live=|\/l\/)([A-Za-z0-9_-]+)/.test(found.shareLink)) {
+                const m = found.shareLink.match(/(?:[?&]live=|\/l\/)([A-Za-z0-9_-]+)/);
                 const map = getSavedLiveTokensMap();
                 if (m && map[`__id_${m[1]}`]) activeLiveExamMeta = map[`__id_${m[1]}`];
             }
@@ -9018,7 +9022,7 @@ Chỉ trả về duy nhất văn bản lời lồng tiếng hoàn chỉnh.`;
             const unlockBtn = document.getElementById('btnStudentFooterTeacherUnlock');
             if (unlockBtn) { unlockBtn.classList.add('hidden'); unlockBtn.classList.remove('inline-flex'); }
             try {
-                const cleanUrl = window.location.pathname.replace(/\/d\/[^/]+$/, '/') || '/';
+                const cleanUrl = window.location.pathname.replace(/\/[dl]\/[^/]+$/, '/') || '/';
                 window.history.replaceState(null, '', cleanUrl);
             } catch (_) {}
             autoSaveCurrentExamToHistory();
