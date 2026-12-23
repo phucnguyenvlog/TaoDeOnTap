@@ -3875,6 +3875,55 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
             `;
         }
 
+        function hasMathMarkup(text) {
+            return /(\$|\\\(|\\\[|\\frac|\\sqrt|\\sum|\\int|\^|_)/.test(String(text || ''));
+        }
+
+        function buildEditorMathPreviewInnerHtml(partKey, q) {
+            if (!q) return '';
+            if (partKey === 'partA') {
+                const opts = (q.options || []).map((o, oi) => `<span class="inline-flex items-baseline gap-1 px-2 py-0.5 rounded-lg bg-white border border-slate-200"><strong class="text-blue-700">${LETTERS[oi] || oi + 1}.</strong> <span>${escapeHtml(o)}</span></span>`).join(' ');
+                return `
+                    <div class="font-bold text-slate-900">${escapeHtml(q.question || '')}</div>
+                    <div class="flex flex-wrap gap-1.5 mt-1.5">${opts}</div>
+                    ${q.explanation ? `<div class="mt-1.5 text-emerald-800"><strong>Giải thích:</strong> ${escapeHtml(q.explanation)}</div>` : ''}
+                `;
+            }
+            if (partKey === 'partB') {
+                const stmts = (q.statements || []).map(st => `<div><strong class="text-indigo-700">${escapeHtml(st.label)})</strong> ${escapeHtml(st.text || '')}</div>`).join('');
+                return `<div class="font-bold text-slate-900">${escapeHtml(q.question || '')}</div><div class="mt-1 space-y-0.5">${stmts}</div>`;
+            }
+            return `
+                <div class="font-bold text-slate-900">${escapeHtml(q.question || '')}</div>
+                ${q.guide ? `<div class="mt-1 text-amber-900"><strong>Hướng dẫn:</strong> ${escapeHtml(q.guide)}</div>` : ''}
+            `;
+        }
+
+        function refreshEditorMathPreview(partKey, idx) {
+            const box = document.getElementById(`editorMathPreview_${partKey}_${idx}`);
+            const q = EXAM_DATA?.[partKey]?.[idx];
+            if (!box || !q) return;
+            const joined = partKey === 'partA'
+                ? [q.question, ...(q.options || []), q.explanation].join(' ')
+                : (partKey === 'partB'
+                    ? [q.question, ...(q.statements || []).map(s => `${s.text} ${s.explanation}`)].join(' ')
+                    : `${q.question} ${q.guide}`);
+            if (!hasMathMarkup(joined)) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+            box.classList.remove('hidden');
+            box.innerHTML = `
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-blue-600 mb-1 flex items-center gap-1">
+                    <i class="fa-solid fa-square-root-variable"></i>
+                    <span>Xem trước công thức đẹp (Học sinh sẽ thấy như thế này)</span>
+                </div>
+                <div class="text-xs sm:text-sm leading-relaxed space-y-1">${buildEditorMathPreviewInnerHtml(partKey, q)}</div>
+            `;
+            renderMathInContainer(box);
+        }
+
         function renderManualEditor() {
             const titleInp = document.getElementById('editorExamTitleInput');
             if (titleInp) titleInp.value = EXAM_DATA.title || '';
@@ -3891,14 +3940,14 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                             <span class="px-2.5 py-0.5 rounded-lg bg-blue-600 text-white font-black">Trắc nghiệm ${idx + 1}</span>
                             <button type="button" onclick="EXAM_DATA.partA.splice(${idx},1);buildActiveExamList();updateHeaderExamTitles();renderManualEditor();" class="text-rose-600 font-bold hover:underline">Xoá câu</button>
                         </div>
-                        <textarea rows="2" oninput="EXAM_DATA.partA[${idx}].question=this.value;buildActiveExamList();" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold">${escapeHtml(q.question)}</textarea>
+                        <textarea rows="2" oninput="EXAM_DATA.partA[${idx}].question=this.value;buildActiveExamList();refreshEditorMathPreview('partA',${idx});" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold">${escapeHtml(q.question)}</textarea>
                         ${buildEditorImageControlsHtml('partA', idx, q.image)}
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             ${q.options.map((opt, oi) => `
                                 <div class="flex items-center gap-1.5">
                                     <input type="radio" name="ansA_${idx}" ${q.answer === oi ? 'checked' : ''} onchange="EXAM_DATA.partA[${idx}].answer=${oi};buildActiveExamList();" class="accent-emerald-600">
                                     <span class="font-black w-5 text-center">${LETTERS[oi] || oi + 1}.</span>
-                                    <input type="text" value="${escapeHtml(opt)}" oninput="EXAM_DATA.partA[${idx}].options[${oi}]=this.value;buildActiveExamList();" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+                                    <input type="text" value="${escapeHtml(opt)}" oninput="EXAM_DATA.partA[${idx}].options[${oi}]=this.value;buildActiveExamList();refreshEditorMathPreview('partA',${idx});" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
                                     ${q.options.length > 2 ? `<button type="button" onclick="removePartAOption(${idx}, ${oi})" class="text-rose-500 hover:text-rose-700 px-1.5 py-1 rounded-lg hover:bg-rose-50 transition" title="Xoá đáp án ${LETTERS[oi] || ''}"><i class="fa-solid fa-xmark"></i></button>` : ''}
                                 </div>
                             `).join('')}
@@ -3906,7 +3955,8 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             ${canAddOpt ? `<button type="button" onclick="addPartAOption(${idx})" class="px-2.5 py-1 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 font-extrabold transition">+ Thêm đáp án ${nextOptLetter}</button>` : '<span class="text-[11px] text-slate-400">Đã đạt tối đa 10 đáp án (A–J)</span>'}
                         </div>
-                        <input type="text" value="${escapeHtml(q.explanation || '')}" placeholder="Giải thích đáp án..." oninput="EXAM_DATA.partA[${idx}].explanation=this.value;buildActiveExamList();" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+                        <input type="text" value="${escapeHtml(q.explanation || '')}" placeholder="Giải thích đáp án..." oninput="EXAM_DATA.partA[${idx}].explanation=this.value;buildActiveExamList();refreshEditorMathPreview('partA',${idx});" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+                        <div id="editorMathPreview_partA_${idx}" class="hidden p-3 rounded-xl bg-blue-50/70 border border-blue-200/80"></div>
                     </div>
                 `);
             });
@@ -3918,25 +3968,26 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                             <span class="px-2.5 py-0.5 rounded-lg bg-indigo-600 text-white font-black">Đúng / Sai ${idx + 1}</span>
                             <button type="button" onclick="EXAM_DATA.partB.splice(${idx},1);buildActiveExamList();updateHeaderExamTitles();renderManualEditor();" class="text-rose-600 font-bold hover:underline">Xoá câu</button>
                         </div>
-                        <textarea rows="2" oninput="EXAM_DATA.partB[${idx}].question=this.value;buildActiveExamList();" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold">${escapeHtml(q.question)}</textarea>
+                        <textarea rows="2" oninput="EXAM_DATA.partB[${idx}].question=this.value;buildActiveExamList();refreshEditorMathPreview('partB',${idx});" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold">${escapeHtml(q.question)}</textarea>
                         ${buildEditorImageControlsHtml('partB', idx, q.image)}
                         <div class="space-y-1.5">
                             ${q.statements.map((st, si) => `
                                 <div class="bg-white p-2.5 rounded-xl border border-slate-200 space-y-1.5">
                                     <div class="flex flex-wrap items-center gap-1.5">
                                         <span class="font-black text-indigo-700">${escapeHtml(st.label)})</span>
-                                        <input type="text" value="${escapeHtml(st.text)}" oninput="EXAM_DATA.partB[${idx}].statements[${si}].text=this.value;buildActiveExamList();" class="flex-1 min-w-[160px] px-2 py-1 rounded border border-slate-300">
+                                        <input type="text" value="${escapeHtml(st.text)}" oninput="EXAM_DATA.partB[${idx}].statements[${si}].text=this.value;buildActiveExamList();refreshEditorMathPreview('partB',${idx});" class="flex-1 min-w-[160px] px-2 py-1 rounded border border-slate-300">
                                         <select onchange="EXAM_DATA.partB[${idx}].statements[${si}].isTrue=(this.value==='true');buildActiveExamList();" class="px-2 py-1 rounded border border-slate-300 font-bold">
                                             <option value="true" ${st.isTrue ? 'selected' : ''}>Đúng</option>
                                             <option value="false" ${!st.isTrue ? 'selected' : ''}>Sai</option>
                                         </select>
                                         <button type="button" onclick="EXAM_DATA.partB[${idx}].statements.splice(${si},1);buildActiveExamList();renderManualEditor();" class="text-rose-600 px-1.5"><i class="fa-solid fa-xmark"></i></button>
                                     </div>
-                                    <input type="text" value="${escapeHtml(st.explanation || '')}" placeholder="Giải thích mệnh đề ${escapeHtml(st.label)} (tuỳ chọn)..." oninput="EXAM_DATA.partB[${idx}].statements[${si}].explanation=this.value;buildActiveExamList();" class="w-full px-2 py-1 rounded border border-slate-200 bg-slate-50 text-[11px]">
+                                    <input type="text" value="${escapeHtml(st.explanation || '')}" placeholder="Giải thích mệnh đề ${escapeHtml(st.label)} (tuỳ chọn)..." oninput="EXAM_DATA.partB[${idx}].statements[${si}].explanation=this.value;buildActiveExamList();refreshEditorMathPreview('partB',${idx});" class="w-full px-2 py-1 rounded border border-slate-200 bg-slate-50 text-[11px]">
                                 </div>
                             `).join('')}
                         </div>
                         <button type="button" onclick="EXAM_DATA.partB[${idx}].statements.push({label:String.fromCharCode(97+EXAM_DATA.partB[${idx}].statements.length),text:'Mệnh đề mới...',isTrue:true,explanation:''});buildActiveExamList();renderManualEditor();" class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 font-bold">+ Thêm mệnh đề</button>
+                        <div id="editorMathPreview_partB_${idx}" class="hidden p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/80"></div>
                     </div>
                 `);
             });
@@ -3948,9 +3999,10 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                             <span class="px-2.5 py-0.5 rounded-lg bg-amber-500 text-white font-black">Tự luận ${idx + 1}</span>
                             <button type="button" onclick="EXAM_DATA.partC.splice(${idx},1);buildActiveExamList();updateHeaderExamTitles();renderManualEditor();" class="text-rose-600 font-bold hover:underline">Xoá câu</button>
                         </div>
-                        <textarea rows="2" oninput="EXAM_DATA.partC[${idx}].question=this.value;buildActiveExamList();" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold">${escapeHtml(q.question)}</textarea>
+                        <textarea rows="2" oninput="EXAM_DATA.partC[${idx}].question=this.value;buildActiveExamList();refreshEditorMathPreview('partC',${idx});" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold">${escapeHtml(q.question)}</textarea>
                         ${buildEditorImageControlsHtml('partC', idx, q.image)}
-                        <textarea rows="2" placeholder="Hướng dẫn giải..." oninput="EXAM_DATA.partC[${idx}].guide=this.value;buildActiveExamList();" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white">${escapeHtml(q.guide || '')}</textarea>
+                        <textarea rows="2" placeholder="Hướng dẫn giải..." oninput="EXAM_DATA.partC[${idx}].guide=this.value;buildActiveExamList();refreshEditorMathPreview('partC',${idx});" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white">${escapeHtml(q.guide || '')}</textarea>
+                        <div id="editorMathPreview_partC_${idx}" class="hidden p-3 rounded-xl bg-amber-50/70 border border-amber-200/80"></div>
                     </div>
                 `);
             });
@@ -3958,6 +4010,10 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
             list.innerHTML = htmlParts.length
                 ? htmlParts.join('')
                 : '<div class="text-center py-8 text-xs text-slate-500">Chưa có câu hỏi nào. Bấm các nút <strong>+ Câu TN / + Câu Đ/S / + Câu Tự luận</strong> ở trên để thêm mới.</div>';
+
+            EXAM_DATA.partA.forEach((_, idx) => refreshEditorMathPreview('partA', idx));
+            EXAM_DATA.partB.forEach((_, idx) => refreshEditorMathPreview('partB', idx));
+            EXAM_DATA.partC.forEach((_, idx) => refreshEditorMathPreview('partC', idx));
         }
 
         // =========================================================================
