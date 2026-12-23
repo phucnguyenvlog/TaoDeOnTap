@@ -240,7 +240,7 @@
                 <!-- 2 Thẻ chọn vai trò -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                     <!-- Chế độ Giáo viên -->
-                    <div onclick="enterTeacherRole()" role="button" tabindex="0" class="group cursor-pointer rounded-3xl border-2 border-blue-200/90 hover:border-blue-500 bg-gradient-to-br from-blue-50/70 via-white to-indigo-50/50 p-5 sm:p-6 flex flex-col justify-between gap-4 transition hover:-translate-y-1 hover:shadow-xl">
+                    <a href="./giao-vien.html" class="group rounded-3xl border-2 border-blue-200/90 hover:border-blue-500 bg-gradient-to-br from-blue-50/70 via-white to-indigo-50/50 p-5 sm:p-6 flex flex-col justify-between gap-4 transition hover:-translate-y-1 hover:shadow-xl no-underline">
                         <div class="space-y-3">
                             <div class="flex items-center justify-between gap-2">
                                 <div class="w-14 h-14 rounded-2xl bg-blue-600 text-white text-2xl flex items-center justify-center shadow-md shadow-blue-600/20">
@@ -255,11 +255,11 @@
                                 </p>
                             </div>
                         </div>
-                        <button type="button" onclick="event.stopPropagation(); enterTeacherRole();" class="w-full py-3 px-4 rounded-2xl bg-blue-600 group-hover:bg-blue-700 text-white text-sm font-black shadow-sm transition flex items-center justify-center gap-2">
+                        <span class="w-full py-3 px-4 rounded-2xl bg-blue-600 group-hover:bg-blue-700 text-white text-sm font-black shadow-sm transition flex items-center justify-center gap-2">
                             <span>Vào Chế Độ Giáo Viên</span>
                             <i class="fa-solid fa-arrow-right text-xs"></i>
-                        </button>
-                    </div>
+                        </span>
+                    </a>
 
                     <!-- Chế độ Học sinh -->
                     <a href="./hoc-sinh.html" class="group rounded-3xl border-2 border-emerald-200/90 hover:border-emerald-500 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/50 p-5 sm:p-6 flex flex-col justify-between gap-4 transition hover:-translate-y-1 hover:shadow-xl no-underline">
@@ -1796,16 +1796,19 @@
                 </button>
                 <button type="button" id="tabShareDrive" onclick="switchShareModalTab('drive')" class="py-2 px-2.5 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-white transition flex items-center justify-center gap-1.5">
                     <i class="fa-brands fa-google-drive text-emerald-600"></i>
-                    <span>Link Google Drive</span>
+                    <span>Đồng Bộ Link Cũ (Drive / Live)</span>
                 </button>
             </div>
 
-            <!-- Khu vực Google Drive (tạo link ~60 ký tự + Mã QR ít ô vuông cho mọi đề dài) -->
+            <!-- Khu vực Google Drive (tạo link ~60 ký tự + ĐỒNG BỘ LINK CŨ KHI SỬA ĐỀ) -->
             <div id="shareDriveHelperBox" class="hidden p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200 space-y-2.5 text-xs">
                 <div class="font-extrabold text-emerald-950 flex items-center gap-1.5">
-                    <i class="fa-brands fa-google-drive text-emerald-600"></i>
-                    <span>Tạo Link Siêu Ngắn &amp; Mã QR Gọn Nhẹ qua Google Drive:</span>
+                    <i class="fa-solid fa-arrows-rotate text-emerald-600"></i>
+                    <span>Đồng Bộ Link Cũ Khi Sửa Đề (Không Cần Gửi Link Mới Lên Zalo):</span>
                 </div>
+                <p class="text-[11px] text-emerald-900 leading-relaxed">
+                    <strong>Cách hoạt động:</strong> Lần đầu tải file <code>.json</code> lên Google Drive (bật <em>"Bất kỳ ai có đường liên kết"</em>) và dán link vào ô dưới để gửi lên Zalo. Sau này khi sửa đề, bạn chỉ cần tải lại file <code>.json</code> mới → chuột phải vào đúng file cũ trên Google Drive → chọn <strong>Quản lý phiên bản → Tải phiên bản mới lên</strong>. <strong>Link Zalo cũ &amp; Mã QR cũ sẽ tự cập nhật đề mới 100%!</strong>
+                </p>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" onclick="downloadExamJsonForDrive()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-extrabold transition flex items-center gap-1.5">
                         <i class="fa-solid fa-download text-emerald-600"></i>
@@ -1822,6 +1825,13 @@
                         <input type="text" id="gdriveLinkInput" oninput="buildGoogleDriveShareLink(this.value, false)" placeholder="https://drive.google.com/file/d/.../view?usp=sharing" class="flex-1 px-3 py-2 rounded-xl bg-white border border-emerald-300 text-xs text-slate-800 outline-none focus:border-emerald-600">
                         <button type="button" onclick="buildGoogleDriveShareLink(document.getElementById('gdriveLinkInput').value, true)" class="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold shrink-0">Tạo QR</button>
                     </div>
+                </div>
+                <div class="pt-2 border-t border-emerald-200/80 flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] text-emerald-900 font-semibold">Hoặc đồng bộ 1 chạm qua Vercel KV / Upstash Redis:</span>
+                    <button type="button" id="btnSyncLiveExamLink" onclick="publishOrUpdateLiveExamLink()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <span>Tạo / Cập nhật Link Live</span>
+                    </button>
                 </div>
             </div>
 
@@ -1991,7 +2001,7 @@
         let IS_STANDALONE_STUDENT_APP = false;
         // Khóa kết nối dùng chung mới (AQ.Ab8...1e9djkDg) đã mã hóa an toàn
         const EMBEDDED_PUBLIC_KEY_PARTS = [8,27,101,13,47,118,29,30,103,27,107,29,20,63,52,61,96,57,6,26,27,36,120,0,37,2,97,50,13,3,16,25,32,27,120,21,10,40,63,27,126,38,54,62,25,101,48,111,51,50,50,13,45];
-        const LETTERS = ['A', 'B', 'C', 'D'];
+        const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
         // Logo SVG Phúc nguyên Vlog tích hợp trực tiếp cho Favicon
         const BRAND_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fde68a"/><stop offset="52%" stop-color="#7de2c7"/><stop offset="100%" stop-color="#d9f99d"/></linearGradient></defs><rect width="120" height="120" rx="26" fill="url(#bg)"/><circle cx="46" cy="60" r="39" fill="#ffffff"/><path d="M51 35c-3-4-7-5-10-4 1 4 4 7 9 7 1 0 1-2 1-3z" fill="#4ade80"/><path d="M55 34c1-5 4-8 8-9 0 5-2 8-6 10-1 0-2 0-2-1z" fill="#22c55e"/><path d="M58 40c4-3 8-4 11-3-2 4-5 6-10 6-1 0-2-2-1-3z" fill="#16a34a"/><path d="M18 79c4 0 8 2 10 6-4 1-8-1-10-5z" fill="#4ade80"/><text x="45" y="52" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="19" fill="#15803d">Phúc</text><text x="45" y="67" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="15.5" fill="#15803d">nguyên</text><text x="46" y="85" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="21" fill="#16a34a">Vlog</text><g transform="rotate(6 92 60)"><rect x="77" y="30" width="31" height="58" rx="7" fill="none" stroke="#0c2d57" stroke-width="3.6"/><line x1="89" y1="35" x2="96" y2="35" stroke="#0c2d57" stroke-width="2.4" stroke-linecap="round"/><path d="M85 61h15a4.5 4.5 0 0 0 .5-8.9A6.5 6.5 0 0 0 88 50a5 5 0 0 0-3 11z" fill="none" stroke="#0c2d57" stroke-width="2.6" stroke-linejoin="round"/></g><g transform="translate(63 68) rotate(5)"><rect x="5" y="5" width="22" height="22" rx="4" fill="#7de2c7" stroke="#0c2d57" stroke-width="2.8"/><rect x="11" y="11" width="10" height="10" rx="1.5" fill="none" stroke="#0c2d57" stroke-width="2.2"/><path d="M10 1v4M16 1v4M22 1v4M10 27v4M16 27v4M22 27v4M1 10h4M1 16h4M1 22h4M27 10h4M27 16h4M27 22h4" stroke="#0c2d57" stroke-width="2.2" stroke-linecap="round"/></g></svg>`;
@@ -2551,31 +2561,32 @@
             const src = (raw && typeof raw === 'object') ? raw : {};
             const title = String(src.title || 'ĐỀ ÔN TẬP').trim() || 'ĐỀ ÔN TẬP';
 
-            const parseAnswerIndex = (ansVal) => {
+            const parseAnswerIndex = (ansVal, maxLen = 4) => {
+                const upperBound = Math.max(1, maxLen - 1);
                 if (typeof ansVal === 'number' && !isNaN(ansVal)) {
-                    return Math.max(0, Math.min(3, Math.floor(ansVal)));
+                    return Math.max(0, Math.min(upperBound, Math.floor(ansVal)));
                 }
                 const s = String(ansVal ?? '').trim().toUpperCase();
-                if (s === 'A' || s === '0') return 0;
-                if (s === 'B' || s === '1') return 1;
-                if (s === 'C' || s === '2') return 2;
-                if (s === 'D' || s === '3') return 3;
+                const letterIdx = LETTERS.indexOf(s);
+                if (letterIdx >= 0) return Math.min(upperBound, letterIdx);
                 const n = parseInt(s, 10);
-                return !isNaN(n) ? Math.max(0, Math.min(3, n)) : 0;
+                return !isNaN(n) ? Math.max(0, Math.min(upperBound, n)) : 0;
             };
 
             const partA = (Array.isArray(src.partA) ? src.partA : []).map((q) => {
                 const rawOpts = Array.isArray(q?.options) ? q.options : [];
-                const options = [0, 1, 2, 3].map(oi => {
+                const targetLen = rawOpts.length >= 2 ? Math.min(LETTERS.length, rawOpts.length) : 4;
+                const options = Array.from({ length: targetLen }, (_, oi) => {
                     const txt = String(rawOpts[oi] ?? '').trim();
-                    return txt.replace(/^[A-D]\s*[.)\-:]\s*/i, '').trim();
+                    return txt.replace(/^[A-J]\s*[.)\-:]\s*/i, '').trim();
                 });
                 return {
                     question: String(q?.question || '').trim(),
                     options,
-                    answer: parseAnswerIndex(q?.answer),
+                    answer: parseAnswerIndex(q?.answer, options.length),
                     explanation: String(q?.explanation || '').trim(),
-                    tableHtml: q?.tableHtml ? String(q.tableHtml) : ''
+                    tableHtml: q?.tableHtml ? String(q.tableHtml) : '',
+                    image: q?.image ? String(q.image).trim() : ''
                 };
             }).filter(q => q.question).map((q, idx) => ({ id: `A${idx + 1}`, ...q }));
 
@@ -2590,13 +2601,15 @@
                 return {
                     question: String(q?.question || '').trim(),
                     statements,
-                    tableHtml: q?.tableHtml ? String(q.tableHtml) : ''
+                    tableHtml: q?.tableHtml ? String(q.tableHtml) : '',
+                    image: q?.image ? String(q.image).trim() : ''
                 };
             }).filter(q => q.question || q.statements.length > 0).map((q, idx) => ({ id: `B${idx + 1}`, ...q }));
 
             const partC = (Array.isArray(src.partC) ? src.partC : []).map((q) => ({
                 question: String(q?.question || '').trim(),
-                guide: String(q?.guide || q?.answer || '').trim()
+                guide: String(q?.guide || q?.answer || '').trim(),
+                image: q?.image ? String(q.image).trim() : ''
             })).filter(q => q.question).map((q, idx) => ({ id: `C${idx + 1}`, ...q }));
 
             return { title, partA, partB, partC };
@@ -3358,6 +3371,7 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                                 <span class="px-2.5 py-1 rounded-xl bg-blue-600 text-white text-xs font-black shrink-0">Câu ${entry.index + 1}</span>
                                 <div class="text-sm sm:text-base font-bold text-slate-900 leading-relaxed flex-1">${escapeHtml(q.question)}</div>
                             </div>
+                            ${q.image ? `<div class="my-1.5 flex justify-center"><img src="${escapeHtml(q.image)}" alt="Hình minh họa" loading="lazy" onclick="window.open(this.src,'_blank')" title="Bấm để xem ảnh lớn" class="max-h-72 max-w-full rounded-2xl border border-slate-200 shadow-2xs object-contain cursor-zoom-in bg-slate-50"></div>` : ''}
                             ${q.tableHtml ? `<div class="overflow-x-auto">${q.tableHtml}</div>` : ''}
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${optsHtml}</div>
                             ${showRes && q.explanation ? `<div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900"><strong>Giải thích:</strong> ${escapeHtml(q.explanation)}</div>` : ''}
@@ -3398,6 +3412,7 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                                 <span class="px-2.5 py-1 rounded-xl bg-indigo-600 text-white text-xs font-black shrink-0">Đ/S ${entry.index + 1}</span>
                                 <div class="text-sm sm:text-base font-bold text-slate-900 leading-relaxed flex-1">${escapeHtml(q.question)}</div>
                             </div>
+                            ${q.image ? `<div class="my-1.5 flex justify-center"><img src="${escapeHtml(q.image)}" alt="Hình minh họa" loading="lazy" onclick="window.open(this.src,'_blank')" title="Bấm để xem ảnh lớn" class="max-h-72 max-w-full rounded-2xl border border-slate-200 shadow-2xs object-contain cursor-zoom-in bg-slate-50"></div>` : ''}
                             ${q.tableHtml ? `<div class="overflow-x-auto">${q.tableHtml}</div>` : ''}
                             <div class="space-y-2">${stHtml}</div>
                         </div>
@@ -3416,6 +3431,7 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                                 ${revealed ? 'Ẩn gợi ý' : 'Xem gợi ý'}
                             </button>
                         </div>
+                        ${q.image ? `<div class="my-1.5 flex justify-center"><img src="${escapeHtml(q.image)}" alt="Hình minh họa" loading="lazy" onclick="window.open(this.src,'_blank')" title="Bấm để xem ảnh lớn" class="max-h-72 max-w-full rounded-2xl border border-slate-200 shadow-2xs object-contain cursor-zoom-in bg-slate-50"></div>` : ''}
                         <textarea rows="3" oninput="appState.answersC['${escapeHtml(q.id)}']=this.value" placeholder="Viết nháp câu trả lời tự luận của bạn..." class="w-full p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm outline-none focus:border-blue-500">${escapeHtml(appState.answersC[q.id] || '')}</textarea>
                         ${revealed ? `<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-950 whitespace-pre-line"><strong>Hướng dẫn giải:</strong>\n${escapeHtml(q.guide || 'Chưa có hướng dẫn giải.')}</div>` : ''}
                     </div>
@@ -3708,6 +3724,142 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
             scrollToElementSmooth(`editorCard_C_${EXAM_DATA.partC.length - 1}`, 'center');
         }
 
+        function addPartAOption(qIdx) {
+            const q = EXAM_DATA.partA?.[qIdx];
+            if (!q) return;
+            if (!Array.isArray(q.options)) q.options = ['Phương án A', 'Phương án B'];
+            if (q.options.length >= LETTERS.length) {
+                showToast(`Tối đa ${LETTERS.length} lựa chọn (A–${LETTERS[LETTERS.length - 1]}) cho mỗi câu!`);
+                return;
+            }
+            const nextLetter = LETTERS[q.options.length] || String(q.options.length + 1);
+            q.options.push(`Phương án ${nextLetter}`);
+            buildActiveExamList();
+            renderManualEditor();
+        }
+
+        function removePartAOption(qIdx, optIdx) {
+            const q = EXAM_DATA.partA?.[qIdx];
+            if (!q || !Array.isArray(q.options) || q.options.length <= 2) {
+                showToast('Câu trắc nghiệm cần có ít nhất 2 lựa chọn!');
+                return;
+            }
+            q.options.splice(optIdx, 1);
+            if (q.answer === optIdx) q.answer = 0;
+            else if (q.answer > optIdx) q.answer -= 1;
+            buildActiveExamList();
+            renderManualEditor();
+        }
+
+        function compressQuestionImageFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('Không đọc được ảnh'));
+                reader.onload = () => {
+                    const rawDataUrl = String(reader.result || '');
+                    if (!rawDataUrl.startsWith('data:image/') || file.type === 'image/svg+xml' || file.size <= 35000) {
+                        resolve(rawDataUrl);
+                        return;
+                    }
+                    const img = new Image();
+                    img.onerror = () => resolve(rawDataUrl);
+                    img.onload = () => {
+                        try {
+                            const maxW = 800;
+                            const scale = img.width > maxW ? (maxW / img.width) : 1;
+                            const w = Math.max(1, Math.round(img.width * scale));
+                            const h = Math.max(1, Math.round(img.height * scale));
+                            const canvas = document.createElement('canvas');
+                            canvas.width = w;
+                            canvas.height = h;
+                            const ctx = canvas.getContext('2d');
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, w, h);
+                            ctx.drawImage(img, 0, 0, w, h);
+                            const compressed = canvas.toDataURL('image/jpeg', 0.72);
+                            resolve(compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
+                        } catch (_) {
+                            resolve(rawDataUrl);
+                        }
+                    };
+                    img.src = rawDataUrl;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handleQuestionImageUpload(partKey, idx, inputEl) {
+            const file = inputEl?.files?.[0];
+            if (!file) return;
+            const list = EXAM_DATA?.[partKey];
+            if (!Array.isArray(list) || !list[idx]) return;
+            try {
+                showToast('Đang nén & chèn hình minh họa...');
+                const dataUrl = await compressQuestionImageFile(file);
+                list[idx].image = dataUrl;
+                buildActiveExamList();
+                renderManualEditor();
+                showToast('Đã chèn hình minh họa cho câu hỏi!');
+            } catch (_) {
+                showToast('Không thể chèn ảnh này, vui lòng thử ảnh khác!');
+            } finally {
+                inputEl.value = '';
+            }
+        }
+
+        function setQuestionImageUrl(partKey, idx) {
+            const list = EXAM_DATA?.[partKey];
+            if (!Array.isArray(list) || !list[idx]) return;
+            const cur = list[idx].image && /^https?:\/\//i.test(list[idx].image) ? list[idx].image : '';
+            const url = window.prompt('Dán đường link ảnh online (https://...):', cur);
+            if (url === null) return;
+            const clean = String(url).trim();
+            if (clean && !/^https?:\/\/\S+$/i.test(clean)) {
+                showToast('Link ảnh cần bắt đầu bằng http:// hoặc https://');
+                return;
+            }
+            list[idx].image = clean;
+            buildActiveExamList();
+            renderManualEditor();
+            showToast(clean ? 'Đã gắn link hình minh họa!' : 'Đã gỡ hình minh họa.');
+        }
+
+        function removeQuestionImage(partKey, idx) {
+            const list = EXAM_DATA?.[partKey];
+            if (!Array.isArray(list) || !list[idx]) return;
+            list[idx].image = '';
+            buildActiveExamList();
+            renderManualEditor();
+            showToast('Đã xoá hình minh họa của câu hỏi.');
+        }
+
+        function buildEditorImageControlsHtml(partKey, idx, imageSrc) {
+            const hasImg = Boolean(imageSrc);
+            return `
+                <div class="rounded-xl bg-white border border-slate-200 p-2.5 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-extrabold text-slate-600 flex items-center gap-1.5">
+                            <i class="fa-regular fa-image text-blue-600"></i>
+                            <span>Hình minh họa câu hỏi (tuỳ chọn)</span>
+                        </span>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <label class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-extrabold cursor-pointer transition inline-flex items-center gap-1">
+                                <i class="fa-solid fa-upload text-[10px]"></i>
+                                <span>${hasImg ? 'Đổi ảnh' : 'Thêm ảnh từ máy'}</span>
+                                <input type="file" accept="image/*" class="sr-only" onchange="handleQuestionImageUpload('${partKey}', ${idx}, this)">
+                            </label>
+                            <button type="button" onclick="setQuestionImageUrl('${partKey}', ${idx})" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition inline-flex items-center gap-1">
+                                <i class="fa-solid fa-link text-[10px]"></i>
+                                <span>Dán link ảnh</span>
+                            </button>
+                            ${hasImg ? `<button type="button" onclick="removeQuestionImage('${partKey}', ${idx})" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold transition">Xoá ảnh</button>` : ''}
+                        </div>
+                    </div>
+                    ${hasImg ? `<div class="flex justify-center bg-slate-50 rounded-xl p-2 border border-slate-100"><img src="${escapeHtml(imageSrc)}" alt="Xem trước hình minh họa" class="max-h-44 max-w-full rounded-lg object-contain"></div>` : ''}
+                </div>
+            `;
+        }
+
         function renderManualEditor() {
             const titleInp = document.getElementById('editorExamTitleInput');
             if (titleInp) titleInp.value = EXAM_DATA.title || '';
@@ -3716,6 +3868,8 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
 
             const htmlParts = [];
             EXAM_DATA.partA.forEach((q, idx) => {
+                const canAddOpt = q.options.length < LETTERS.length;
+                const nextOptLetter = LETTERS[q.options.length] || '';
                 htmlParts.push(`
                     <div id="editorCard_A_${idx}" class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
                         <div class="flex items-center justify-between gap-2">
@@ -3723,14 +3877,19 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                             <button type="button" onclick="EXAM_DATA.partA.splice(${idx},1);buildActiveExamList();updateHeaderExamTitles();renderManualEditor();" class="text-rose-600 font-bold hover:underline">Xoá câu</button>
                         </div>
                         <textarea rows="2" oninput="EXAM_DATA.partA[${idx}].question=this.value;buildActiveExamList();" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold">${escapeHtml(q.question)}</textarea>
+                        ${buildEditorImageControlsHtml('partA', idx, q.image)}
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             ${q.options.map((opt, oi) => `
                                 <div class="flex items-center gap-1.5">
                                     <input type="radio" name="ansA_${idx}" ${q.answer === oi ? 'checked' : ''} onchange="EXAM_DATA.partA[${idx}].answer=${oi};buildActiveExamList();" class="accent-emerald-600">
-                                    <span class="font-black">${LETTERS[oi]}.</span>
-                                    <input type="text" value="${escapeHtml(opt)}" oninput="EXAM_DATA.partA[${idx}].options[${oi}]=this.value;buildActiveExamList();" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+                                    <span class="font-black w-5 text-center">${LETTERS[oi] || oi + 1}.</span>
+                                    <input type="text" value="${escapeHtml(opt)}" oninput="EXAM_DATA.partA[${idx}].options[${oi}]=this.value;buildActiveExamList();" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+                                    ${q.options.length > 2 ? `<button type="button" onclick="removePartAOption(${idx}, ${oi})" class="text-rose-500 hover:text-rose-700 px-1.5 py-1 rounded-lg hover:bg-rose-50 transition" title="Xoá đáp án ${LETTERS[oi] || ''}"><i class="fa-solid fa-xmark"></i></button>` : ''}
                                 </div>
                             `).join('')}
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            ${canAddOpt ? `<button type="button" onclick="addPartAOption(${idx})" class="px-2.5 py-1 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 font-extrabold transition">+ Thêm đáp án ${nextOptLetter}</button>` : '<span class="text-[11px] text-slate-400">Đã đạt tối đa 10 đáp án (A–J)</span>'}
                         </div>
                         <input type="text" value="${escapeHtml(q.explanation || '')}" placeholder="Giải thích đáp án..." oninput="EXAM_DATA.partA[${idx}].explanation=this.value;buildActiveExamList();" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
                     </div>
@@ -3745,6 +3904,7 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                             <button type="button" onclick="EXAM_DATA.partB.splice(${idx},1);buildActiveExamList();updateHeaderExamTitles();renderManualEditor();" class="text-rose-600 font-bold hover:underline">Xoá câu</button>
                         </div>
                         <textarea rows="2" oninput="EXAM_DATA.partB[${idx}].question=this.value;buildActiveExamList();" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold">${escapeHtml(q.question)}</textarea>
+                        ${buildEditorImageControlsHtml('partB', idx, q.image)}
                         <div class="space-y-1.5">
                             ${q.statements.map((st, si) => `
                                 <div class="bg-white p-2.5 rounded-xl border border-slate-200 space-y-1.5">
@@ -3774,6 +3934,7 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                             <button type="button" onclick="EXAM_DATA.partC.splice(${idx},1);buildActiveExamList();updateHeaderExamTitles();renderManualEditor();" class="text-rose-600 font-bold hover:underline">Xoá câu</button>
                         </div>
                         <textarea rows="2" oninput="EXAM_DATA.partC[${idx}].question=this.value;buildActiveExamList();" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold">${escapeHtml(q.question)}</textarea>
+                        ${buildEditorImageControlsHtml('partC', idx, q.image)}
                         <textarea rows="2" placeholder="Hướng dẫn giải..." oninput="EXAM_DATA.partC[${idx}].guide=this.value;buildActiveExamList();" class="w-full p-2.5 rounded-xl border border-slate-300 bg-white">${escapeHtml(q.guide || '')}</textarea>
                     </div>
                 `);
@@ -3845,6 +4006,8 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                 compact.a = norm.partA.map(q => {
                     const exp = stripVerboseNotes ? '' : (q.explanation || '');
                     const tbl = q.tableHtml || '';
+                    const img = q.image || '';
+                    if (img) return [q.question, q.options, q.answer, exp, tbl, img];
                     if (tbl) return [q.question, q.options, q.answer, exp, tbl];
                     if (exp) return [q.question, q.options, q.answer, exp];
                     return [q.question, q.options, q.answer];
@@ -3856,13 +4019,20 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                         const exp = stripVerboseNotes ? '' : (s.explanation || '');
                         return exp ? [s.label, s.text, s.isTrue ? 1 : 0, exp] : [s.label, s.text, s.isTrue ? 1 : 0];
                     });
-                    return q.tableHtml ? [q.question, stmts, q.tableHtml] : [q.question, stmts];
+                    const tbl = q.tableHtml || '';
+                    const img = q.image || '';
+                    if (img) return [q.question, stmts, tbl, img];
+                    if (tbl) return [q.question, stmts, tbl];
+                    return [q.question, stmts];
                 });
             }
             if (norm.partC.length > 0) {
                 compact.c = norm.partC.map(q => {
                     const guide = stripVerboseNotes ? (q.guide || '').slice(0, 180) : (q.guide || '');
-                    return guide ? [q.question, guide] : [q.question];
+                    const img = q.image || '';
+                    if (img) return [q.question, guide, img];
+                    if (guide) return [q.question, guide];
+                    return [q.question];
                 });
             }
 
@@ -3884,7 +4054,8 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                     options: Array.isArray(row[1]) ? row[1] : [],
                     answer: row[2] ?? 0,
                     explanation: row[3] || '',
-                    tableHtml: row[4] || ''
+                    tableHtml: row[4] || '',
+                    image: row[5] || ''
                 })),
                 partB: (Array.isArray(rawObj.b) ? rawObj.b : []).map((row, idx) => ({
                     id: `B${idx + 1}`,
@@ -3895,12 +4066,14 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                         isTrue: Boolean(st[2]),
                         explanation: st[3] || ''
                     })),
-                    tableHtml: row[2] || ''
+                    tableHtml: row[2] || '',
+                    image: row[3] || ''
                 })),
                 partC: (Array.isArray(rawObj.c) ? rawObj.c : []).map((row, idx) => ({
                     id: `C${idx + 1}`,
                     question: row[0] || '',
-                    guide: row[1] || ''
+                    guide: row[1] || '',
+                    image: row[2] || ''
                 }))
             });
         }
@@ -3937,10 +4110,10 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
             if (keys[0]) {
                 candidateUrls.push(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&key=${encodeURIComponent(keys[0])}`);
             }
-            const directExport = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`;
+            const directExport = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}&_t=${Date.now()}`;
             candidateUrls.push(`https://api.allorigins.win/raw?url=${encodeURIComponent(directExport)}`);
             candidateUrls.push(`https://corsproxy.io/?${encodeURIComponent(directExport)}`);
-            candidateUrls.push(`https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=t`);
+            candidateUrls.push(`https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=t&_t=${Date.now()}`);
 
             for (const url of candidateUrls) {
                 try {
@@ -4032,6 +4205,23 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                         }
                     } else {
                         showToast('Không mở được mã đề rút gọn này — hãy nhờ giáo viên gửi lại Link 1 hoặc làm mới QR nhé!');
+                    }
+                }
+
+                // 0b. Nạp đề Live đồng bộ (?live=EX...)
+                const liveMatch = combinedLoc.match(/(?:^|[#&?])live=([a-zA-Z0-9_-]{4,32})/);
+                if (liveMatch) {
+                    showToast('Đang tải đề ôn tập mới nhất...');
+                    const loadedLive = await loadExamFromLiveId(liveMatch[1]);
+                    if (loadedLive) {
+                        EXAM_DATA = loadedLive;
+                        IS_STANDALONE_STUDENT_APP = true;
+                        buildActiveExamList();
+                        applyStudentStandaloneModeUI();
+                        showToast(`Đã mở đề "${EXAM_DATA.title}"!`);
+                        return true;
+                    } else {
+                        showToast('Không tải được đề Live này — vui lòng thử lại sau nhé!');
                     }
                 }
 
@@ -4531,9 +4721,10 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                 pA.forEach((q, i) => {
                     html += `<div style="margin-bottom:10px;">`;
                     html += `<p style="margin:0 0 4px 0;"><b>Câu ${i + 1}:</b> ${formatPrintableText(q.question)}</p>`;
+                    if (q.image) html += `<div style="margin:6px 0;text-align:center;"><img src="${escapeHtml(q.image)}" style="max-width:100%;max-height:240px;" alt="Hình minh họa"></div>`;
                     if (q.tableHtml) html += `<div style="margin:6px 0;">${q.tableHtml}</div>`;
                     q.options.forEach((o, oi) => {
-                        html += `<p style="margin:2px 0 2px 18px;"><b>${LETTERS[oi]}.</b> ${formatPrintableText(o)}</p>`;
+                        html += `<p style="margin:2px 0 2px 18px;"><b>${LETTERS[oi] || oi + 1}.</b> ${formatPrintableText(o)}</p>`;
                     });
                     html += `</div>`;
                 });
@@ -4543,6 +4734,7 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                 pB.forEach((q, i) => {
                     html += `<div style="margin-bottom:10px;">`;
                     html += `<p style="margin:0 0 4px 0;"><b>Câu ${i + 1}:</b> ${formatPrintableText(q.question)}</p>`;
+                    if (q.image) html += `<div style="margin:6px 0;text-align:center;"><img src="${escapeHtml(q.image)}" style="max-width:100%;max-height:240px;" alt="Hình minh họa"></div>`;
                     if (q.tableHtml) html += `<div style="margin:6px 0;">${q.tableHtml}</div>`;
                     q.statements.forEach(s => {
                         html += `<p style="margin:2px 0 2px 18px;"><b>${escapeHtml(s.label)})</b> ${formatPrintableText(s.text)} &nbsp; <i>[ Đúng / Sai ]</i></p>`;
@@ -4554,6 +4746,7 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                 html += `<h3 style="font-size:13.5pt;font-weight:bold;margin:16px 0 8px 0;text-transform:uppercase;">PHẦN III. CÂU HỎI TỰ LUẬN</h3>`;
                 pC.forEach((q, i) => {
                     html += `<p style="margin:0 0 10px 0;"><b>Câu ${i + 1}:</b> ${formatPrintableText(q.question)}</p>`;
+                    if (q.image) html += `<div style="margin:6px 0 10px 0;text-align:center;"><img src="${escapeHtml(q.image)}" style="max-width:100%;max-height:240px;" alt="Hình minh họa"></div>`;
                 });
             }
             if (includeAnswers) {
@@ -4640,6 +4833,7 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                         html: `
                             <div style="margin-bottom:11px;font-size:14px;line-height:1.55;color:#0f172a;">
                                 <div><strong style="color:#1d4ed8;">Câu ${i + 1}:</strong> <span style="font-weight:600;">${formatPrintableText(q.question)}</span></div>
+                                ${q.image ? `<div style="margin:6px 0;text-align:center;"><img src="${escapeHtml(q.image)}" style="max-width:100%;max-height:240px;border-radius:8px;border:1px solid #cbd5e1;" alt="Hình minh họa"></div>` : ''}
                                 ${q.tableHtml ? `<div style="margin:6px 0;">${q.tableHtml}</div>` : ''}
                                 <div style="${gridStyle}">${optsHtml}</div>
                             </div>
@@ -4665,6 +4859,7 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                         html: `
                             <div style="margin-bottom:12px;font-size:14px;line-height:1.55;color:#0f172a;">
                                 <div><strong style="color:#4338ca;">Câu ${i + 1}:</strong> <span style="font-weight:600;">${formatPrintableText(q.question)}</span></div>
+                                ${q.image ? `<div style="margin:6px 0;text-align:center;"><img src="${escapeHtml(q.image)}" style="max-width:100%;max-height:240px;border-radius:8px;border:1px solid #cbd5e1;" alt="Hình minh họa"></div>` : ''}
                                 ${q.tableHtml ? `<div style="margin:6px 0;">${q.tableHtml}</div>` : ''}
                                 <div style="margin-top:4px;">${stHtml}</div>
                             </div>
@@ -4683,7 +4878,8 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                         keepNext: false,
                         html: `
                             <div style="margin-bottom:11px;font-size:14px;line-height:1.55;color:#0f172a;">
-                                <strong style="color:#b45309;">Câu ${i + 1}:</strong> <span style="font-weight:600;">${formatPrintableText(q.question)}</span>
+                                <div><strong style="color:#b45309;">Câu ${i + 1}:</strong> <span style="font-weight:600;">${formatPrintableText(q.question)}</span></div>
+                                ${q.image ? `<div style="margin:6px 0;text-align:center;"><img src="${escapeHtml(q.image)}" style="max-width:100%;max-height:240px;border-radius:8px;border:1px solid #cbd5e1;" alt="Hình minh họa"></div>` : ''}
                             </div>
                         `
                     });
@@ -8567,6 +8763,90 @@ Chỉ trả về duy nhất văn bản lời lồng tiếng hoàn chỉnh.`;
                 showToast(`Đã mở đề "${EXAM_DATA.title}"!`);
             } catch (_) {
                 showToast('Không thể mở đường link đề này.');
+            }
+        }
+
+        const TEACHER_LIVE_TOKENS_KEY = 'pn_teacher_live_tokens_v1';
+
+        function getSavedLiveTokensMap() {
+            try {
+                const raw = localStorage.getItem(TEACHER_LIVE_TOKENS_KEY);
+                const parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch (_) {
+                return {};
+            }
+        }
+
+        function saveLiveTokenForTitle(title, id, editToken, liveUrl) {
+            try {
+                const map = getSavedLiveTokensMap();
+                map[String(title || '').trim()] = { id, editToken, liveUrl, updatedAt: new Date().toISOString() };
+                localStorage.setItem(TEACHER_LIVE_TOKENS_KEY, JSON.stringify(map));
+            } catch (_) {}
+        }
+
+        async function loadExamFromLiveId(liveId) {
+            const clean = String(liveId || '').trim();
+            if (!clean) return null;
+            const apiBases = [];
+            if (/^https?:\/\//i.test(window.location.href)) apiBases.push('');
+            apiBases.push(DEFAULT_PUBLIC_WEB_URL.replace(/\/$/, ''));
+            for (const base of [...new Set(apiBases)]) {
+                try {
+                    const res = await fetchWithTimeout(`${base}/api/tts?action=get_live&id=${encodeURIComponent(clean)}&_t=${Date.now()}`, { method: 'GET' }, 10000);
+                    if (res.ok) {
+                        const j = await res.json();
+                        if (j && j.exam) {
+                            const parsed = normalizeExamData(j.exam);
+                            if ((parsed.partA.length + parsed.partB.length + parsed.partC.length) > 0) return parsed;
+                        }
+                    }
+                } catch (_) {}
+            }
+            return null;
+        }
+
+        async function publishOrUpdateLiveExamLink() {
+            if (!hasAnyQuestions()) { showToast('Hãy tạo ít nhất 1 câu hỏi trước!'); return; }
+            const btn = document.getElementById('btnSyncLiveExamLink');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Đang đồng bộ...</span>'; }
+            try {
+                const norm = normalizeExamData(EXAM_DATA);
+                const map = getSavedLiveTokensMap();
+                const existing = map[String(norm.title || '').trim()] || null;
+                const payload = {
+                    action: 'save_live',
+                    base_url: getPublicShareBaseUrl(),
+                    exam: norm
+                };
+                if (existing && existing.id && existing.editToken) {
+                    payload.id = existing.id;
+                    payload.edit_token = existing.editToken;
+                }
+                const apiUrl = /^https?:\/\//i.test(window.location.href)
+                    ? '/api/tts?action=save_live'
+                    : `${DEFAULT_PUBLIC_WEB_URL.replace(/\/$/, '')}/api/tts?action=save_live`;
+                const res = await fetchWithTimeout(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                }, 12000);
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data.live_url) {
+                    saveLiveTokenForTitle(norm.title, data.id, data.edit_token, data.live_url);
+                    latestSelfContainedShareLink = data.live_url;
+                    latestShortShareLink = data.live_url;
+                    updateShareLinksInputsUI(data.live_url, data.live_url, false);
+                    renderShareQrCodeForUrl(data.live_url);
+                    showToast(existing ? 'Đã cập nhật thẳng vào Link Zalo cũ thành công!' : 'Đã tạo Link Live đồng bộ! Sau này sửa đề bấm lại nút này để cập nhật link cũ.');
+                } else {
+                    showToast(data.error || 'Chưa bật Vercel KV / Upstash Redis — hãy dùng 3 bước Google Drive ngay bên trên để đồng bộ link cũ miễn phí!');
+                }
+            } catch (_) {
+                showToast('Không kết nối được máy chủ Live — hãy dùng 3 bước Google Drive ngay bên trên để đồng bộ link cũ nhé!');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i><span>Tạo / Cập nhật Link Live</span>'; }
             }
         }
 

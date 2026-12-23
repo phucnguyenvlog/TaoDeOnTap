@@ -1,8 +1,10 @@
 import asyncio
+import hashlib
 import html as html_lib
 import json
 import os
 import re
+import secrets
 from http.server import BaseHTTPRequestHandler
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -524,6 +526,12 @@ class handler(BaseHTTPRequestHandler):
             d_code = path.split("/d/", 1)[1].split("/", 1)[0].strip()
 
         # 1. Giải mã mã rút gọn nội bộ sang đường link đề gốc (JSON cho frontend gọi ngầm)
+        if action == "get_live" or path.endswith("/get_live"):
+            live_id = qs.get("id", [""])[0].strip()
+            res_code, res_body = handle_get_live_exam(live_id)
+            self._send_json(res_code, res_body)
+            return
+
         if action == "expand" or path.endswith("/expand"):
             if not d_code:
                 self._send_json(400, {"error": "Thiếu mã rút gọn d."})
@@ -593,6 +601,17 @@ class handler(BaseHTTPRequestHandler):
             data = json.loads(raw.decode("utf-8"))
 
             action = str(data.get("action") or query_action or "").strip().lower()
+            if action == "save_live" or path.endswith("/save_live"):
+                res_code, res_body = handle_save_live_exam(data)
+                self._send_json(res_code, res_body)
+                return
+
+            if action == "get_live" or path.endswith("/get_live"):
+                live_id = str(data.get("id") or "").strip()
+                res_code, res_body = handle_get_live_exam(live_id)
+                self._send_json(res_code, res_body)
+                return
+
             if action == "expand" or path.endswith("/expand"):
                 d_code = str(data.get("d") or data.get("code") or "").strip()
                 expanded = expand_short_code(d_code)
@@ -636,3 +655,90 @@ class handler(BaseHTTPRequestHandler):
             self.wfile.write(audio_bytes)
         except Exception as exc:
             self._send_json(500, {"error": f"Lỗi xử lý: {exc}"})
+
+
+# =========================================================================
+# ĐỒNG BỘ LINK ĐỀ LIVE (UPSTASH REDIS / VERCEL KV REST API - TUỲ CHỌN)
+# =========================================================================
+def _get_kv_credentials():
+    url = (os.environ.get("KV_REST_API_URL") or os.environ.get("UPSTASH_REDIS_REST_URL") or "").strip().rstrip("/")
+    token = (os.environ.get("KV_REST_API_TOKEN") or os.environ.get("UPSTASH_REDIS_REST_TOKEN") or "").strip()
+    return url, token
+
+
+def _kv_command(cmd_parts: list):
+    url, token = _get_kv_credentials()
+    if not url or not token:
+        return False, None
+    req = Request(
+        url,
+        data=json.dumps(cmd_parts).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0",
+        },
+        method="POST",
+    )
+    with urlopen(req, timeout=8) as resp:
+        body = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        return True, body.get("result")
+
+
+def handle_save_live_exam(data: dict):
+    url, token = _get_kv_credentials()
+    if not url or not token:
+        return 501, {
+            "configured": False,
+            "error": "Chưa bật bộ nhớ đám mây (Upstash Redis / Vercel KV) trên Vercel. Bạn có thể dùng ngay Tab Link Google Drive để đồng bộ link cũ miễn phí!",
+        }
+    exam_obj = data.get("exam")
+    if not isinstance(exam_obj, dict):
+        return 400, {"error": "Thiếu dữ liệu đề ôn tập."}
+
+    live_id = str(data.get("id") or "").strip()
+    edit_token = str(data.get("edit_token") or "").strip()
+    base_origin = str(data.get("base_url") or DEFAULT_PUBLIC_ORIGIN).strip().rstrip("/") + "/"
+
+    if live_id:
+        if not re.match(r"^[A-Za-z0-9_-]{4,32}$", live_id):
+            return 400, {"error": "Mã đề Live không hợp lệ."}
+        ok, existing_raw = _kv_command(["GET", f"pn_live_exam:{live_id}"])
+        if ok and existing_raw:
+            existing = json.loads(existing_raw)
+            expected_hash = str(existing.get("token_hash") or "")
+            given_hash = hashlib.sha256(edit_token.encode("utf-8")).hexdigest() if edit_token else ""
+            if not expected_hash or given_hash != expected_hash:
+                return 403, {"error": "Không có quyền ghi đè mã đề Live này."}
+    else:
+        live_id = "EX" + secrets.token_hex(4).upper()
+        edit_token = secrets.token_urlsafe(18)
+
+    record = {
+        "id": live_id,
+        "token_hash": hashlib.sha256(edit_token.encode("utf-8")).hexdigest(),
+        "exam": exam_obj,
+    }
+    ok, _ = _kv_command(["SET", f"pn_live_exam:{live_id}", json.dumps(record, ensure_ascii=False)])
+    if not ok:
+        return 502, {"error": "Không thể lưu đề lên bộ nhớ đám mây."}
+
+    return 200, {
+        "configured": True,
+        "id": live_id,
+        "edit_token": edit_token,
+        "live_url": f"{base_origin}?live={live_id}",
+    }
+
+
+def handle_get_live_exam(live_id: str):
+    if not live_id or not re.match(r"^[A-Za-z0-9_-]{4,32}$", live_id):
+        return 400, {"error": "Mã đề Live không hợp lệ."}
+    url, token = _get_kv_credentials()
+    if not url or not token:
+        return 501, {"configured": False, "error": "Chưa cấu hình bộ nhớ đám mây cho đề Live."}
+    ok, existing_raw = _kv_command(["GET", f"pn_live_exam:{live_id}"])
+    if not ok or not existing_raw:
+        return 404, {"error": "Không tìm thấy đề Live này."}
+    existing = json.loads(existing_raw)
+    return 200, {"id": live_id, "exam": existing.get("exam") or {}}
