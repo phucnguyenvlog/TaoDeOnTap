@@ -1826,12 +1826,15 @@
                         <button type="button" onclick="buildGoogleDriveShareLink(document.getElementById('gdriveLinkInput').value, true)" class="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold shrink-0">Tạo QR</button>
                     </div>
                 </div>
-                <div class="pt-2 border-t border-emerald-200/80 flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-[11px] text-emerald-900 font-semibold">Hoặc đồng bộ 1 chạm qua Vercel KV / Upstash Redis:</span>
-                    <button type="button" id="btnSyncLiveExamLink" onclick="publishOrUpdateLiveExamLink()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold transition flex items-center gap-1.5">
-                        <i class="fa-solid fa-cloud-arrow-up"></i>
-                        <span>Tạo / Cập nhật Link Live</span>
-                    </button>
+                <div class="pt-2 border-t border-emerald-200/80 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] text-emerald-950 font-extrabold">Đồng bộ trực tiếp 1 chạm (Upstash Redis trên Vercel):</span>
+                        <button type="button" id="btnSyncLiveExamLink" onclick="publishOrUpdateLiveExamLink()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            <span id="btnSyncLiveExamLinkLabel">Tạo / Cập nhật Link Live</span>
+                        </button>
+                    </div>
+                    <div id="liveSyncStatusBox" class="hidden p-2.5 rounded-xl bg-white border border-indigo-200 text-[11px] text-indigo-950 leading-relaxed"></div>
                 </div>
             </div>
 
@@ -4211,6 +4214,7 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
                 // 0b. Nạp đề Live đồng bộ (?live=EX...)
                 const liveMatch = combinedLoc.match(/(?:^|[#&?])live=([a-zA-Z0-9_-]{4,32})/);
                 if (liveMatch) {
+                    window.__lastOpenedLiveId = liveMatch[1];
                     showToast('Đang tải đề ôn tập mới nhất...');
                     const loadedLive = await loadExamFromLiveId(liveMatch[1]);
                     if (loadedLive) {
@@ -4646,7 +4650,19 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
             const modal = document.getElementById('shareLinkModal');
             if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
 
+            const existingLive = typeof getCurrentExamLiveMeta === 'function' ? getCurrentExamLiveMeta() : null;
+            if (existingLive && existingLive.liveUrl) {
+                switchShareModalTab('drive');
+                updateLiveSyncStatusBannerUI(existingLive, false);
+                latestSelfContainedShareLink = existingLive.liveUrl;
+                latestShortShareLink = existingLive.liveUrl;
+                updateShareLinksInputsUI(existingLive.liveUrl, existingLive.liveUrl, false);
+                renderShareQrCodeForUrl(existingLive.liveUrl);
+                return;
+            }
+
             switchShareModalTab('direct');
+            if (typeof updateLiveSyncStatusBannerUI === 'function') updateLiveSyncStatusBannerUI(null, false);
 
             // Nếu đã có sẵn trong bộ nhớ đệm thì hiện tức thì cả 2 link + Mã QR rút gọn; nếu chưa có thì tự động rút gọn ngay!
             if (latestShortShareLink) {
@@ -8627,7 +8643,13 @@ Chỉ trả về duy nhất văn bản lời lồng tiếng hoàn chỉnh.`;
                 return;
             }
             IS_STANDALONE_STUDENT_APP = false;
+            activeLiveExamMeta = null;
             EXAM_DATA = normalizeExamData(found.data);
+            if (found.shareLink && /[?&]live=([A-Za-z0-9_-]+)/.test(found.shareLink)) {
+                const m = found.shareLink.match(/[?&]live=([A-Za-z0-9_-]+)/);
+                const map = getSavedLiveTokensMap();
+                if (m && map[`__id_${m[1]}`]) activeLiveExamMeta = map[`__id_${m[1]}`];
+            }
             buildActiveExamList();
             updateHeaderExamTitles();
             switchMainWorkspace(targetWs);
@@ -8767,6 +8789,7 @@ Chỉ trả về duy nhất văn bản lời lồng tiếng hoàn chỉnh.`;
         }
 
         const TEACHER_LIVE_TOKENS_KEY = 'pn_teacher_live_tokens_v1';
+        let activeLiveExamMeta = null;
 
         function getSavedLiveTokensMap() {
             try {
@@ -8778,12 +8801,49 @@ Chỉ trả về duy nhất văn bản lời lồng tiếng hoàn chỉnh.`;
             }
         }
 
+        function getCurrentExamLiveMeta() {
+            if (activeLiveExamMeta && activeLiveExamMeta.id && activeLiveExamMeta.editToken) {
+                return activeLiveExamMeta;
+            }
+            const map = getSavedLiveTokensMap();
+            const titleKey = String(EXAM_DATA?.title || '').trim();
+            if (titleKey && map[titleKey] && map[titleKey].id) {
+                activeLiveExamMeta = map[titleKey];
+                return activeLiveExamMeta;
+            }
+            if (window.__lastOpenedLiveId) {
+                const byId = Object.values(map).find(v => v && v.id === window.__lastOpenedLiveId);
+                if (byId) {
+                    activeLiveExamMeta = byId;
+                    return activeLiveExamMeta;
+                }
+            }
+            return null;
+        }
+
         function saveLiveTokenForTitle(title, id, editToken, liveUrl) {
             try {
+                const entry = { id, editToken, liveUrl, title: String(title || '').trim(), updatedAt: new Date().toISOString() };
+                activeLiveExamMeta = entry;
                 const map = getSavedLiveTokensMap();
-                map[String(title || '').trim()] = { id, editToken, liveUrl, updatedAt: new Date().toISOString() };
+                map[String(title || '').trim()] = entry;
+                map[`__id_${id}`] = entry;
                 localStorage.setItem(TEACHER_LIVE_TOKENS_KEY, JSON.stringify(map));
             } catch (_) {}
+        }
+
+        function updateLiveSyncStatusBannerUI(meta, justUpdated = false) {
+            const box = document.getElementById('liveSyncStatusBox');
+            const lbl = document.getElementById('btnSyncLiveExamLinkLabel');
+            if (lbl) lbl.textContent = (meta && meta.id) ? `Cập nhật Link Live (${meta.id})` : 'Tạo Link Live Mới';
+            if (!box) return;
+            if (meta && meta.liveUrl) {
+                box.classList.remove('hidden');
+                box.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i><strong>${justUpdated ? 'Đã cập nhật xong vào Link Live cũ:' : 'Đề này đang gắn với Link Live:'}</strong> <code class="px-1.5 py-0.5 rounded bg-indigo-50 font-mono text-indigo-800 break-all">${escapeHtml(meta.liveUrl)}</code><br><span class="text-slate-500">Lưu ý: Chỉ Link <code>?live=...</code> này tự cập nhật khi sửa đề (Link Trực Tiếp <code>?d=...</code> / <code>#e=...</code> gửi trước đó không thể ghi đè).</span>`;
+            } else {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+            }
         }
 
         async function loadExamFromLiveId(liveId) {
@@ -8794,7 +8854,7 @@ Chỉ trả về duy nhất văn bản lời lồng tiếng hoàn chỉnh.`;
             apiBases.push(DEFAULT_PUBLIC_WEB_URL.replace(/\/$/, ''));
             for (const base of [...new Set(apiBases)]) {
                 try {
-                    const res = await fetchWithTimeout(`${base}/api/tts?action=get_live&id=${encodeURIComponent(clean)}&_t=${Date.now()}`, { method: 'GET' }, 10000);
+                    const res = await fetchWithTimeout(`${base}/api/tts?action=get_live&id=${encodeURIComponent(clean)}&_t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, 10000);
                     if (res.ok) {
                         const j = await res.json();
                         if (j && j.exam) {
@@ -8813,8 +8873,7 @@ Chỉ trả về duy nhất văn bản lời lồng tiếng hoàn chỉnh.`;
             if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Đang đồng bộ...</span>'; }
             try {
                 const norm = normalizeExamData(EXAM_DATA);
-                const map = getSavedLiveTokensMap();
-                const existing = map[String(norm.title || '').trim()] || null;
+                const existing = getCurrentExamLiveMeta();
                 const payload = {
                     action: 'save_live',
                     base_url: getPublicShareBaseUrl(),
@@ -8839,14 +8898,25 @@ Chỉ trả về duy nhất văn bản lời lồng tiếng hoàn chỉnh.`;
                     latestShortShareLink = data.live_url;
                     updateShareLinksInputsUI(data.live_url, data.live_url, false);
                     renderShareQrCodeForUrl(data.live_url);
-                    showToast(existing ? 'Đã cập nhật thẳng vào Link Zalo cũ thành công!' : 'Đã tạo Link Live đồng bộ! Sau này sửa đề bấm lại nút này để cập nhật link cũ.');
+                    updateLiveSyncStatusBannerUI(activeLiveExamMeta, Boolean(data.updated));
+                    autoSaveCurrentExamToHistory(data.live_url);
+                    showToast(data.updated ? `Đã cập nhật thẳng vào Link Live cũ (${data.id}) thành công!` : `Đã tạo Link Live mới (${data.id})! Hãy gửi link ?live=${data.id} này lên Zalo.`);
                 } else {
-                    showToast(data.error || 'Chưa bật Vercel KV / Upstash Redis — hãy dùng 3 bước Google Drive ngay bên trên để đồng bộ link cũ miễn phí!');
+                    const box = document.getElementById('liveSyncStatusBox');
+                    if (box) {
+                        box.classList.remove('hidden');
+                        box.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1"></i><strong>Chưa thể đồng bộ Live:</strong> ${escapeHtml(data.error || 'Chưa cấu hình Upstash Redis trên Vercel hoặc chưa Redeploy bản mới nhất.')}`;
+                    }
+                    showToast(data.error || 'Chưa bật Upstash Redis trên Vercel hoặc chưa Redeploy!');
                 }
             } catch (_) {
-                showToast('Không kết nối được máy chủ Live — hãy dùng 3 bước Google Drive ngay bên trên để đồng bộ link cũ nhé!');
+                showToast('Không kết nối được máy chủ Live — hãy kiểm tra đã Redeploy code mới lên Vercel chưa nhé!');
             } finally {
-                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i><span>Tạo / Cập nhật Link Live</span>'; }
+                const cur = getCurrentExamLiveMeta();
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i><span id="btnSyncLiveExamLinkLabel">${cur && cur.id ? `Cập nhật Link Live (${cur.id})` : 'Tạo Link Live Mới'}</span>`;
+                }
             }
         }
 

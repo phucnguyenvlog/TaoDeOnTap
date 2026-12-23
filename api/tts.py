@@ -498,6 +498,8 @@ class handler(BaseHTTPRequestHandler):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status_code)
         self._cors_headers()
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+        self.send_header("Pragma", "no-cache")
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -571,6 +573,7 @@ class handler(BaseHTTPRequestHandler):
             return
 
         if action == "health" or path in ("/health", "/api/tts"):
+            kv_url, kv_tok = _get_kv_credentials()
             self._send_json(
                 200,
                 {
@@ -578,6 +581,7 @@ class handler(BaseHTTPRequestHandler):
                     "model": "Microsoft Neural TTS (Vercel)",
                     "engine": "edge-tts",
                     "voices_count": len(VOICES),
+                    "live_sync_enabled": bool(kv_url and kv_tok),
                 },
             )
             return
@@ -663,7 +667,23 @@ class handler(BaseHTTPRequestHandler):
 def _get_kv_credentials():
     url = (os.environ.get("KV_REST_API_URL") or os.environ.get("UPSTASH_REDIS_REST_URL") or "").strip().rstrip("/")
     token = (os.environ.get("KV_REST_API_TOKEN") or os.environ.get("UPSTASH_REDIS_REST_TOKEN") or "").strip()
-    return url, token
+    if url and token:
+        return url, token
+    # Tự động dò các biến có tiền tố tuỳ chỉnh khi gắn Upstash Redis trên Vercel Storage (VD: STORAGE_KV_REST_API_URL)
+    for k, v in os.environ.items():
+        if not v:
+            continue
+        if k.endswith("_KV_REST_API_URL"):
+            prefix = k[: -len("_KV_REST_API_URL")]
+            tok = os.environ.get(f"{prefix}_KV_REST_API_TOKEN", "").strip()
+            if tok:
+                return v.strip().rstrip("/"), tok
+        if k.endswith("_UPSTASH_REDIS_REST_URL") or k.endswith("_REDIS_REST_URL"):
+            tok_key = k[:-4] + "_TOKEN"
+            tok = os.environ.get(tok_key, "").strip()
+            if tok:
+                return v.strip().rstrip("/"), tok
+    return "", ""
 
 
 def _kv_command(cmd_parts: list):
@@ -700,11 +720,13 @@ def handle_save_live_exam(data: dict):
     edit_token = str(data.get("edit_token") or "").strip()
     base_origin = str(data.get("base_url") or DEFAULT_PUBLIC_ORIGIN).strip().rstrip("/") + "/"
 
+    was_existing = False
     if live_id:
         if not re.match(r"^[A-Za-z0-9_-]{4,32}$", live_id):
             return 400, {"error": "Mã đề Live không hợp lệ."}
         ok, existing_raw = _kv_command(["GET", f"pn_live_exam:{live_id}"])
         if ok and existing_raw:
+            was_existing = True
             existing = json.loads(existing_raw)
             expected_hash = str(existing.get("token_hash") or "")
             given_hash = hashlib.sha256(edit_token.encode("utf-8")).hexdigest() if edit_token else ""
@@ -725,6 +747,7 @@ def handle_save_live_exam(data: dict):
 
     return 200, {
         "configured": True,
+        "updated": was_existing,
         "id": live_id,
         "edit_token": edit_token,
         "live_url": f"{base_origin}?live={live_id}",
