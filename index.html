@@ -184,9 +184,50 @@
             touch-action: manipulation;
             -webkit-tap-highlight-color: transparent;
         }
+        /* Che tuyệt đối giao diện Giáo viên ngay từ 0ms khi mở link Học sinh */
+        html.student-loading-mode header,
+        html.student-loading-mode main,
+        html.student-loading-mode footer,
+        html.student-loading-mode #roleSelectionOverlay,
+        html.student-loading-mode #floatingTeacherDock {
+            display: none !important;
+        }
+        #studentExamLoadingSplash {
+            display: none;
+        }
+        html.student-loading-mode #studentExamLoadingSplash {
+            display: flex !important;
+        }
     </style>
+    <script>
+        (function () {
+            try {
+                var p = String(window.location.pathname || '');
+                var s = String(window.location.search || '');
+                var h = String(window.location.hash || '');
+                var hasStudentLink = (
+                    (typeof window.__INITIAL_LIVE_ID === 'string' && window.__INITIAL_LIVE_ID.trim().length > 0) ||
+                    /\/[dl]\/[A-Za-z0-9_-]{3,}/.test(p) ||
+                    /[?&](?:live|d)=[A-Za-z0-9_-]{3,}/.test(s) ||
+                    /[#&](?:e|exam|gdrive|drive|live|d)=/.test(h)
+                );
+                if (hasStudentLink) {
+                    document.documentElement.classList.add('student-loading-mode');
+                }
+            } catch (_) {}
+        })();
+    </script>
 </head>
 <body class="min-h-screen flex flex-col">
+
+    <!-- Màn hình chờ gọn sạch cho Học sinh (che hoàn toàn giao diện Giáo viên trong lúc tải đề) -->
+    <div id="studentExamLoadingSplash" class="fixed inset-0 z-[90] bg-slate-50 flex-col items-center justify-center gap-3 p-6 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-xl shadow-md">
+            <i class="fa-solid fa-spinner fa-spin"></i>
+        </div>
+        <div class="text-base font-black text-slate-900">Đang tải đề ôn tập...</div>
+        <div class="text-xs font-medium text-slate-500">Vui lòng đợi trong giây lát</div>
+    </div>
 
     <!-- =================================================================== -->
     <!-- CỔNG CHỌN VAI TRÒ: GIÁO VIÊN / HỌC SINH (HIỆN KHI VÀO TRANG CHỦ)    -->
@@ -9103,6 +9144,8 @@ Chỉ trả về duy nhất văn bản lời lồng tiếng hoàn chỉnh.`;
                 startExamTimer();
             } catch (err) {
                 console.error('Init error:', err);
+            } finally {
+                document.documentElement.classList.remove('student-loading-mode');
             }
         }
 
