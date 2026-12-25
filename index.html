@@ -2203,9 +2203,45 @@
             return escapeHtml(raw).replace(/\n/g, '<br>');
         }
 
+        function protectLiteralDollarsInText(str) {
+            if (!str || str.indexOf('$') === -1) return str;
+            const PH = '\uE001';
+            // 1. Bảo vệ tuyệt đối địa chỉ ô Excel ($E$4, $A$1:$B$10, =$B$2...)
+            let out = str.replace(/\$([A-Za-z]{1,3})\$(?=\d)/g, `${PH}$1${PH}`);
+            // 2. Bảo vệ dấu $ đơn trong văn xuôi tiếng Việt / tiền tệ (tương thích mọi phiên bản iOS Safari)
+            out = out.replace(/(^|[^$])\$(?!\$)([^$\n]+?)\$(?!\$)/g, (full, pre, inner) => {
+                const hasEdgeSpace = /^\s|\s$/.test(inner);
+                const hasVietAccent = /[À-ỹ]/i.test(inner) && !/\\text\s*\{/.test(inner);
+                if (hasEdgeSpace || hasVietAccent) {
+                    return `${pre}${PH}${inner}${PH}`;
+                }
+                return full;
+            });
+            return out;
+        }
+
         function renderMathInContainer(containerEl) {
             if (!containerEl || typeof renderMathInElement !== 'function') return;
+            const PH = '\uE001';
             try {
+                // Bước 1: Tạm bảo vệ các dấu $ không phải công thức Toán (Excel $E$4, ký hiệu $ tiếng Việt...)
+                const walker1 = document.createTreeWalker(containerEl, NodeFilter.SHOW_TEXT, null);
+                const touchedNodes = [];
+                let node;
+                while ((node = walker1.nextNode())) {
+                    const pTag = node.parentElement ? node.parentElement.tagName : '';
+                    if (pTag === 'SCRIPT' || pTag === 'STYLE' || pTag === 'TEXTAREA' || pTag === 'INPUT') continue;
+                    if (node.parentElement && node.parentElement.closest('.katex')) continue;
+                    if (node.nodeValue && node.nodeValue.indexOf('$') !== -1) {
+                        const protectedVal = protectLiteralDollarsInText(node.nodeValue);
+                        if (protectedVal !== node.nodeValue) {
+                            node.nodeValue = protectedVal;
+                            touchedNodes.push(node);
+                        }
+                    }
+                }
+
+                // Bước 2: Hiển thị công thức Toán KaTeX thật sự
                 renderMathInElement(containerEl, {
                     delimiters: [
                         { left: '$$', right: '$$', display: true },
@@ -2215,6 +2251,14 @@
                     ],
                     throwOnError: false
                 });
+
+                // Bước 3: Khôi phục lại ký tự $ nguyên bản cho địa chỉ Excel / văn xuôi
+                const walker2 = document.createTreeWalker(containerEl, NodeFilter.SHOW_TEXT, null);
+                while ((node = walker2.nextNode())) {
+                    if (node.nodeValue && node.nodeValue.indexOf(PH) !== -1) {
+                        node.nodeValue = node.nodeValue.split(PH).join('$');
+                    }
+                }
             } catch (e) {}
         }
 
@@ -3876,7 +3920,8 @@ Chỉ trả về duy nhất JSON hợp lệ.`;
         }
 
         function hasMathMarkup(text) {
-            return /(\$|\\\(|\\\[|\\frac|\\sqrt|\\sum|\\int|\^|_)/.test(String(text || ''));
+            const safe = protectLiteralDollarsInText(String(text || ''));
+            return /(\$\$[\s\S]+?\$\$|(?:^|[^$])\$(?!\$)[^$\n]+?\$(?!\$)|\\\(|\\\[|\\frac|\\sqrt|\\sum|\\int)/.test(safe);
         }
 
         function buildEditorMathPreviewInnerHtml(partKey, q) {
