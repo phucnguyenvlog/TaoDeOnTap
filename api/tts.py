@@ -537,6 +537,11 @@ class handler(BaseHTTPRequestHandler):
             self._send_html(200, html_bytes)
             return
 
+        if action == "gemini_models" or path.endswith("/gemini_models"):
+            res_code, res_body = handle_gemini_models()
+            self._send_json(res_code, res_body)
+            return
+
         if action == "get_live" or path.endswith("/get_live"):
             live_id = qs.get("id", [""])[0].strip()
             res_code, res_body = handle_get_live_exam(live_id)
@@ -591,6 +596,7 @@ class handler(BaseHTTPRequestHandler):
                     "engine": "edge-tts",
                     "voices_count": len(VOICES),
                     "live_sync_enabled": bool(kv_url and kv_tok),
+                    "gemini_configured": bool(_get_gemini_api_key()),
                 },
             )
             return
@@ -614,6 +620,11 @@ class handler(BaseHTTPRequestHandler):
             data = json.loads(raw.decode("utf-8"))
 
             action = str(data.get("action") or query_action or "").strip().lower()
+            if action == "gemini" or path.endswith("/gemini"):
+                res_code, res_body = handle_gemini_generate(data)
+                self._send_json(res_code, res_body)
+                return
+
             if action == "save_live" or path.endswith("/save_live"):
                 res_code, res_body = handle_save_live_exam(data)
                 self._send_json(res_code, res_body)
@@ -832,3 +843,73 @@ def handle_get_live_exam(live_id: str):
         return 404, {"error": "Không tìm thấy đề Live này."}
     existing = json.loads(existing_raw)
     return 200, {"id": live_id, "exam": existing.get("exam") or {}}
+
+
+# =========================================================================
+# PROXY GEMINI AI BẢO MẬT PHÍA MÁY CHỦ (KHÔNG LỘ KHÓA API RA TRÌNH DUYỆT)
+# =========================================================================
+def _get_gemini_api_key() -> str:
+    for env_name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY"):
+        val = (os.environ.get(env_name) or "").strip()
+        if val:
+            return val
+    return ""
+
+
+def handle_gemini_models():
+    key = _get_gemini_api_key()
+    if not key:
+        return 503, {"error": {"message": "Chưa cấu hình khóa GEMINI_API_KEY trong Vercel Environment Variables."}}
+    try:
+        req = Request(
+            "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",
+            headers={"x-goog-api-key": key, "User-Agent": "Mozilla/5.0"},
+            method="GET",
+        )
+        with urlopen(req, timeout=12) as resp:
+            body = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            return 200, body
+    except HTTPError as he:
+        err_raw = he.read().decode("utf-8", errors="ignore")
+        try:
+            return he.code, json.loads(err_raw)
+        except Exception:
+            return he.code, {"error": {"message": err_raw or str(he)}}
+    except Exception as exc:
+        return 502, {"error": {"message": f"Không kết nối được máy chủ Gemini: {exc}"}}
+
+
+def handle_gemini_generate(data: dict):
+    key = _get_gemini_api_key()
+    if not key:
+        return 503, {"error": {"message": "Chưa cấu hình khóa GEMINI_API_KEY trong Vercel Environment Variables."}}
+    model = str(data.get("model") or "gemini-2.5-flash").strip()
+    if not re.match(r"^[a-zA-Z0-9._-]{2,64}$", model):
+        return 400, {"error": {"message": "Tên model AI không hợp lệ."}}
+    body_obj = data.get("body")
+    if not isinstance(body_obj, dict):
+        return 400, {"error": {"message": "Thiếu nội dung yêu cầu AI."}}
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{quote(model, safe='.-_')}:generateContent"
+    try:
+        req = Request(
+            url,
+            data=json.dumps(body_obj).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": key,
+                "User-Agent": "Mozilla/5.0",
+            },
+            method="POST",
+        )
+        with urlopen(req, timeout=55) as resp:
+            res_json = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            return 200, res_json
+    except HTTPError as he:
+        err_raw = he.read().decode("utf-8", errors="ignore")
+        try:
+            return he.code, json.loads(err_raw)
+        except Exception:
+            return he.code, {"error": {"message": err_raw or str(he)}}
+    except Exception as exc:
+        return 502, {"error": {"message": f"Lỗi kết nối máy chủ Gemini: {exc}"}}
